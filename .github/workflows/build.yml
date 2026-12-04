@@ -1,0 +1,39 @@
+name: Build Eden OS ISO
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Liberar espaco em disco
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache
+
+      - uses: actions/checkout@v4
+
+      - name: Extrair o kit
+        run: |
+          unzip -q eden-os-build-kit.zip
+          ls
+
+      - name: Compilar a ISO num container Arch Linux
+        run: |
+          docker run --rm --privileged -v "$PWD/eden-os":/src archlinux:latest bash -c '
+            set -e
+            pacman -Syu --noconfirm archiso sudo git
+            cd /src
+            chmod +x build.sh overlay/airootfs/usr/local/bin/*
+            ./build.sh
+          '
+          sudo chown -R "$USER" eden-os/out
+          ls -lh eden-os/out
+
+      - name: Publicar a ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: eden-os-iso
+          path: eden-os/out/*.iso
+          compression-level: 0
+          retention-days: 7
